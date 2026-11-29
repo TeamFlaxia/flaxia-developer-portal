@@ -3,10 +3,52 @@ name: Deploy Developer Docs
 on:
   push:
     branches: [main]
+  # Pull requests validate submodule pins only; deploys stay main-only.
+  pull_request:
   workflow_dispatch:
 
 jobs:
+  verify-submodule-pins:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - path: flaxia
+            repo: flaxia
+          - path: flaxia-auth
+            repo: flaxia-auth
+          - path: flaxia-crowd
+            repo: flaxia-crowd
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify ${{ matrix.path }} gitlink matches origin/main
+        shell: bash
+        env:
+          SUBMODULE_PATH: ${{ matrix.path }}
+          UPSTREAM_REPO: ${{ matrix.repo }}
+        run: |
+          set -euo pipefail
+          pinned="$(git ls-tree HEAD -- "$SUBMODULE_PATH" | awk '{print $3}')"
+          upstream="$(git ls-remote "https://github.com/TeamFlaxia/${UPSTREAM_REPO}.git" refs/heads/main | awk '{print $1}')"
+          echo "$SUBMODULE_PATH: pinned=$pinned origin/main=$upstream"
+          if [ -z "$pinned" ]; then
+            echo "::error::No gitlink found for $SUBMODULE_PATH in this commit"
+            exit 1
+          fi
+          if [ -z "$upstream" ]; then
+            echo "::error::Could not resolve origin/main for TeamFlaxia/$UPSTREAM_REPO"
+            exit 1
+          fi
+          if [ "$pinned" != "$upstream" ]; then
+            echo "::error::$SUBMODULE_PATH is pinned to $pinned but TeamFlaxia/$UPSTREAM_REPO main is $upstream; update the submodule gitlink"
+            exit 1
+          fi
+
   deploy:
+    needs: verify-submodule-pins
+    # Never deploy from a pull request: PRs only run the pin verification job.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -19,4 +61,4 @@ jobs:
       - run: npx wrangler pages deploy dist --project-name flaxia-developer
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
