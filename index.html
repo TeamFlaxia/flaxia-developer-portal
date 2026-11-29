@@ -137,7 +137,7 @@
       </div>
     </div>
     <script src="vendor/markdown-it.min.js"></script>
-    <script src="vendor/purify.min.js"></script>
+    <script src="vendor/purify.min.js" integrity="sha384-lkArbWjiZKuE+bzKbj1vOEF7DKYBDNvgwZMCt5OH8bdRB92zpzyNska9Q/XKPHQD" crossorigin="anonymous"></script>
     <script>
       const ALLOWED_TAGS = [
         'h1','h2','h3','h4','h5','h6','p','br','strong','em','code','pre','blockquote',
@@ -344,7 +344,7 @@
           fixLinks(container, doc);
           document.title = `${doc.title} — Flaxia Developer Docs`;
         } catch (error) {
-          container.innerHTML = `<div class="legal-error">Failed to load document: ${error.message}</div>`;
+          container.innerHTML = `<div class="legal-error">Failed to load document: ${escapeHtml(error.message)}</div>`;
         }
       }
 
@@ -355,7 +355,7 @@
           MANIFEST = await response.json();
         } catch (error) {
           document.getElementById('doc-content').innerHTML =
-            `<div class="legal-error">Failed to load manifest: ${error.message}</div>`;
+            `<div class="legal-error">Failed to load manifest: ${escapeHtml(error.message)}</div>`;
           return;
         }
         buildNav();
